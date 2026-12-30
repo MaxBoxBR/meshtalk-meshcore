@@ -1,0 +1,518 @@
+diff --git a/examples/companion_radio/MyMesh.cpp b/examples/companion_radio/MyMesh.cpp
+index 2c33406..ad188e6 100644
+--- a/examples/companion_radio/MyMesh.cpp
++++ b/examples/companion_radio/MyMesh.cpp
+@@ -1,4 +1,7 @@
+ #include "MyMesh.h"
++#ifdef MESHTALK_TRACKER
++#include "TrackJournal.h"
++#endif
+ 
+ #include <Arduino.h> // needed for PlatformIO
+ #include <Mesh.h>
+@@ -674,6 +677,16 @@ uint8_t MyMesh::onContactRequest(const ContactInfo &contact, uint32_t sender_tim
+ }
+ 
+ void MyMesh::onContactResponse(const ContactInfo &contact, const uint8_t *data, uint8_t len) {
++#ifdef MESHTALK_TRACKER
++  uint32_t sosAckId;
++  if (trackJournal.isGateway(contact.id.pub_key) && trackJournal.acknowledge(data, len, contact.getSharedSecret(self_id), sosAckId)) {
++    if (sosAckId) {
++      processAck((const uint8_t*)&sosAckId);
++      if (_ui) _ui->notify(UIEventType::ack);
++    }
++    return;
++  }
++#endif
+   uint32_t tag;
+   memcpy(&tag, data, 4);
+ 
+@@ -1099,6 +1112,17 @@ void MyMesh::handleCmdFrame(size_t len) {
+       text[tlen] = 0; // ensure null
+       int result;
+       uint32_t expected_ack;
++#ifdef MESHTALK_TRACKER
++      if (trackJournal.isGateway(recipient->id.pub_key) && strcmp(text, "SOS") == 0) {
++        if (!trackJournal.sos(*this, &expected_ack)) {
++          writeErrFrame(ERR_CODE_TABLE_FULL);
++          return;
++        }
++        // Report an outstanding delivery; confirm only when the server has stored the SOS.
++        result = MSG_SEND_SENT_DIRECT;
++        est_timeout = 60000;
++      } else
++#endif
+       if (txt_type == TXT_TYPE_CLI_DATA) {
+         msg_timestamp = getRTCClock()->getCurrentTimeUnique(); // Use node's RTC instead of app timestamp to avoid tripping replay protection
+         result = sendCommandData(*recipient, msg_timestamp, attempt, text, est_timeout);
+diff --git a/examples/companion_radio/main.cpp b/examples/companion_radio/main.cpp
+index 89f0e6c..f7dc293 100644
+--- a/examples/companion_radio/main.cpp
++++ b/examples/companion_radio/main.cpp
+@@ -1,6 +1,9 @@
+ #include <Arduino.h>   // needed for PlatformIO
+ #include <Mesh.h>
+ #include "MyMesh.h"
++#ifdef MESHTALK_TRACKER
++#include "TrackJournal.h"
++#endif
+ 
+ // Believe it or not, this std C function is busted on some platforms!
+ static uint32_t _atoi(const char* sp) {
+@@ -242,12 +245,18 @@ void setup() {
+ #endif
+ 
+   board.onBootComplete();
++#ifdef MESHTALK_TRACKER
++  trackJournal.begin(store);
++#endif
+ }
+ 
+ void loop() {
+   the_mesh.loop();
+   interface_manager.loop();
+   sensors.loop();
++#ifdef MESHTALK_TRACKER
++  trackJournal.loop(the_mesh);
++#endif
+ #ifdef DISPLAY_CLASS
+   ui_task.loop();
+ #endif
+diff --git a/examples/companion_radio/ui-orig/Button.cpp b/examples/companion_radio/ui-orig/Button.cpp
+index f9e83db..f335e98 100644
+--- a/examples/companion_radio/ui-orig/Button.cpp
++++ b/examples/companion_radio/ui-orig/Button.cpp
+@@ -52,7 +52,13 @@ void Button::update() {
+             triggerEvent(DOUBLE_PRESS);
+         } else if (_clickCount == 3) {
+             triggerEvent(TRIPLE_PRESS);
++#ifdef MESHTALK_TRACKER
++        } else if (_clickCount == 5) {
++            triggerEvent(SOS_PRESS);
++        } else if (_clickCount == 4) {
++#else
+         } else if (_clickCount >= 4) {
++#endif
+             triggerEvent(QUADRUPLE_PRESS);
+         }
+ 
+@@ -122,10 +128,15 @@ void Button::triggerEvent(EventType event) {
+         case QUADRUPLE_PRESS:
+             if (_onQuadruplePress) _onQuadruplePress();
+             break;
++#ifdef MESHTALK_TRACKER
++        case SOS_PRESS:
++            if (_onSosPress) _onSosPress();
++            break;
++#endif
+         case LONG_PRESS:
+             if (_onLongPress) _onLongPress();
+             break;
+         default:
+             break;
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/examples/companion_radio/ui-orig/Button.h b/examples/companion_radio/ui-orig/Button.h
+index 9df809b..04fec01 100644
+--- a/examples/companion_radio/ui-orig/Button.h
++++ b/examples/companion_radio/ui-orig/Button.h
+@@ -17,6 +17,9 @@ public:
+         DOUBLE_PRESS,
+         TRIPLE_PRESS,
+         QUADRUPLE_PRESS,
++#ifdef MESHTALK_TRACKER
++        SOS_PRESS,
++#endif
+         LONG_PRESS,
+         ANY_PRESS
+     };
+@@ -34,6 +37,9 @@ public:
+     void onDoublePress(EventCallback callback) { _onDoublePress = callback; }
+     void onTriplePress(EventCallback callback) { _onTriplePress = callback; }
+     void onQuadruplePress(EventCallback callback) { _onQuadruplePress = callback; }
++#ifdef MESHTALK_TRACKER
++    void onSosPress(EventCallback callback) { _onSosPress = callback; }
++#endif
+     void onLongPress(EventCallback callback) { _onLongPress = callback; }
+     void onAnyPress(EventCallback callback) { _onAnyPress = callback; }
+     
+@@ -71,10 +77,13 @@ private:
+     EventCallback _onDoublePress = nullptr;
+     EventCallback _onTriplePress = nullptr;
+     EventCallback _onQuadruplePress = nullptr;
++#ifdef MESHTALK_TRACKER
++    EventCallback _onSosPress = nullptr;
++#endif
+     EventCallback _onLongPress = nullptr;
+     EventCallback _onAnyPress = nullptr;
+     
+     bool readButton();
+     void handleStateChange();
+     void triggerEvent(EventType event);
+-};
+\ No newline at end of file
++};
+diff --git a/examples/companion_radio/ui-orig/UITask.cpp b/examples/companion_radio/ui-orig/UITask.cpp
+index b49b05d..1b3c4fd 100644
+--- a/examples/companion_radio/ui-orig/UITask.cpp
++++ b/examples/companion_radio/ui-orig/UITask.cpp
+@@ -2,6 +2,9 @@
+ #include <Arduino.h>
+ #include <helpers/TxtDataHelpers.h>
+ #include "../MyMesh.h"
++#ifdef MESHTALK_TRACKER
++#include "TrackJournal.h"
++#endif
+ 
+ #define AUTO_OFF_MILLIS     15000   // 15 seconds
+ #define BOOT_SCREEN_MILLIS   3000   // 3 seconds
+@@ -82,6 +85,12 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
+   _userButton->onDoublePress([this]() { handleButtonDoublePress(); });
+   _userButton->onTriplePress([this]() { handleButtonTriplePress(); });
+   _userButton->onQuadruplePress([this]() { handleButtonQuadruplePress(); });
++#ifdef MESHTALK_TRACKER
++  _userButton->onSosPress([this]() {
++    bool queued = trackJournal.sos(the_mesh);
++    buzzer.play(queued ? "SOS queued:d=16,o=6,b=120:c,p,c,p,c" : "SOS error:d=4,o=4,b=120:c");
++  });
++#endif
+   _userButton->onLongPress([this]() { handleButtonLongPress(); });
+   _userButton->onAnyPress([this]() { handleButtonAnyPress(); });
+ #endif
+@@ -592,4 +601,4 @@ void UITask::handleButtonLongPress() {
+   } else {
+     shutdown();
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/examples/simple_repeater/MyMesh.cpp b/examples/simple_repeater/MyMesh.cpp
+index 7d0179f..2033e4d 100644
+--- a/examples/simple_repeater/MyMesh.cpp
++++ b/examples/simple_repeater/MyMesh.cpp
+@@ -1,4 +1,7 @@
+ #include "MyMesh.h"
++#ifdef MESHTALK_TRACK_GATEWAY
++#include "LocalMonitor.h"
++#endif
+ #include <algorithm>
+ 
+ /* ------------------------------ Config -------------------------------- */
+@@ -622,16 +625,29 @@ void MyMesh::onAnonDataRecv(mesh::Packet *packet, const uint8_t *secret, const m
+ 
+ int MyMesh::searchPeersByHash(const uint8_t *hash) {
+   int n = 0;
++#ifdef MESHTALK_TRACK_GATEWAY
++  const uint8_t* key = localTrackKey();
++  bool foundTracker = false;
++#endif
+   for (int i = 0; i < acl.getNumClients(); i++) {
+     if (acl.getClientByIdx(i)->id.isHashMatch(hash)) {
+       matching_peer_indexes[n++] = i; // store the INDEXES of matching contacts (for subsequent 'peer' methods)
++#ifdef MESHTALK_TRACK_GATEWAY
++      if (key && acl.getClientByIdx(i)->id.matches(key)) foundTracker = true;
++#endif
+     }
+   }
++#ifdef MESHTALK_TRACK_GATEWAY
++  if (key && !foundTracker && mesh::Identity(key).isHashMatch(hash)) matching_peer_indexes[n++] = -2;
++#endif
+   return n;
+ }
+ 
+ void MyMesh::getPeerSharedSecret(uint8_t *dest_secret, int peer_idx) {
+   int i = matching_peer_indexes[peer_idx];
++#ifdef MESHTALK_TRACK_GATEWAY
++  if (i == -2 && localTrackKey()) { self_id.calcSharedSecret(dest_secret, localTrackKey()); return; }
++#endif
+   if (i >= 0 && i < acl.getNumClients()) {
+     // lookup pre-calculated shared_secret
+     memcpy(dest_secret, acl.getClientByIdx(i)->shared_secret, PUB_KEY_SIZE);
+@@ -663,6 +679,36 @@ void MyMesh::onAdvertRecv(mesh::Packet *packet, const mesh::Identity &id, uint32
+ void MyMesh::onPeerDataRecv(mesh::Packet *packet, uint8_t type, int sender_idx, const uint8_t *secret,
+                             uint8_t *data, size_t len) {
+   int i = matching_peer_indexes[sender_idx];
++#ifdef MESHTALK_TRACK_GATEWAY
++  const uint8_t* key = localTrackKey();
++  if (key && (i == -2 || (i >= 0 && i < acl.getNumClients() && acl.getClientByIdx(i)->id.matches(key)))) {
++    if (type == PAYLOAD_TYPE_REQ && len > 4 && data[4] == track::Request) {
++      track::Record records[track::MaxRecords]; uint8_t count;
++      size_t size = track::decode(data + 4, len - 4, records, count, secret);
++      if (!size) return;
++      char token[33]; track::token(token, data + 4, size);
++      if (localTrackSubmit(token, records, count)) {
++        uint8_t ack[4 + 2 + track::TokenSize + track::MacSize];
++        memcpy(ack, data, 4); ack[4] = track::Request; ack[5] = track::Version;
++        mesh::Utils::fromHex(ack + 6, track::TokenSize, token);
++        track::mac(ack + sizeof(ack) - track::MacSize, ack, sizeof(ack) - track::MacSize, secret);
++        mesh::Identity destination(key);
++        if (packet->isRouteFlood()) {
++          auto* reply = createPathReturn(destination, secret, packet->path, packet->path_len, PAYLOAD_TYPE_RESPONSE, ack, sizeof(ack));
++          if (reply) sendFloodReply(reply, SERVER_RESPONSE_DELAY, packet->getPathHashSize());
++        } else {
++          auto* reply = createDatagram(PAYLOAD_TYPE_RESPONSE, destination, secret, ack, sizeof(ack));
++          if (reply) {
++            if (trackReturnPathLen != OUT_PATH_UNKNOWN) sendDirect(reply, trackReturnPath, trackReturnPathLen, SERVER_RESPONSE_DELAY);
++            else sendFloodReply(reply, SERVER_RESPONSE_DELAY, packet->getPathHashSize());
++          }
++        }
++      }
++      return;
++    }
++    if (i == -2) return; // track-only peer has no repeater administration permissions
++  }
++#endif
+   if (i < 0 || i >= acl.getNumClients()) { // get from our known_clients table (sender SHOULD already be known in this context)
+     MESH_DEBUG_PRINTLN("onPeerDataRecv: invalid peer idx: %d", i);
+     return;
+@@ -767,6 +813,13 @@ bool MyMesh::onPeerPathRecv(mesh::Packet *packet, int sender_idx, const uint8_t
+                             uint8_t path_len, uint8_t extra_type, uint8_t *extra, uint8_t extra_len) {
+   // TODO: prevent replay attacks
+   int i = matching_peer_indexes[sender_idx];
++#ifdef MESHTALK_TRACK_GATEWAY
++  const uint8_t* key = localTrackKey();
++  if (key && (i == -2 || (i >= 0 && i < acl.getNumClients() && acl.getClientByIdx(i)->id.matches(key)))) {
++    trackReturnPathLen = mesh::Packet::copyPath(trackReturnPath, path, path_len);
++    if (i == -2) return false;
++  }
++#endif
+ 
+   if (i >= 0 && i < acl.getNumClients()) { // get from our known_clients table (sender SHOULD already be known in this context)
+     MESH_DEBUG_PRINTLN("PATH to client, path_len=%d", (uint32_t)path_len);
+@@ -1194,6 +1247,18 @@ void MyMesh::clearStats() {
+ }
+ 
+ void MyMesh::handleCommand(uint32_t sender_timestamp, char *command, char *reply) {
++#ifdef MESHTALK_TRACK_GATEWAY
++  if (!region_load_active && (strncmp(command, "ota ", 4) == 0 || strncmp(command, "mqtt ", 5) == 0)) {
++    if (sender_timestamp && (!_prefs.password[0] || strcmp(_prefs.password, "password") == 0)) {
++      strcpy(reply, "ERR: change admin password first");
++    } else if (command[0] == 'm') {
++      trackerMqttCommand(command + 5, reply);
++    } else {
++      trackerOtaCommand(command + 4, reply);
++    }
++    return;
++  }
++#endif
+   if (region_load_active) {
+     if (StrHelper::isBlank(command)) {  // empty/blank line, signal to terminate 'load' operation
+       region_map = temp_map;  // copy over the temp instance as new current map
+diff --git a/examples/simple_repeater/MyMesh.h b/examples/simple_repeater/MyMesh.h
+index 04bd4fb..9635718 100644
+--- a/examples/simple_repeater/MyMesh.h
++++ b/examples/simple_repeater/MyMesh.h
+@@ -113,7 +113,11 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
+   float pending_bw;
+   uint8_t pending_sf;
+   uint8_t pending_cr;
+-  int  matching_peer_indexes[MAX_CLIENTS];
++  int  matching_peer_indexes[MAX_CLIENTS + 1];
++#ifdef MESHTALK_TRACK_GATEWAY
++  uint8_t trackReturnPath[MAX_PATH_SIZE];
++  uint8_t trackReturnPathLen = OUT_PATH_UNKNOWN;
++#endif
+ #if defined(WITH_RS232_BRIDGE)
+   RS232Bridge bridge;
+ #elif defined(WITH_ESPNOW_BRIDGE)
+diff --git a/examples/simple_repeater/main.cpp b/examples/simple_repeater/main.cpp
+index a714db6..41b0943 100644
+--- a/examples/simple_repeater/main.cpp
++++ b/examples/simple_repeater/main.cpp
+@@ -2,6 +2,9 @@
+ #include <Mesh.h>
+ 
+ #include "MyMesh.h"
++#ifdef MESHTALK_LOCAL_MONITOR
++#include "LocalMonitor.h"
++#endif
+ 
+ #ifdef DISPLAY_CLASS
+   #include "UITask.h"
+@@ -23,6 +26,27 @@ void halt() {
+ }
+ 
+ static char command[160];
++#ifdef MESHTALK_LOCAL_MONITOR
++static bool commandOverflow = false;
++
++static bool isSecretSerialInput(const char* text) {
++  const char* arguments;
++  int separators;
++  if (strncmp(text, "local wifi ", 11) == 0) {
++    arguments = text + 11;
++    separators = 1;
++  } else if (strncmp(text, "local mqtt ", 11) == 0) {
++    arguments = text + 11;
++    separators = 3;
++  } else {
++    return false;
++  }
++  while (*arguments) {
++    if (*arguments++ == '|' && --separators == 0) return *arguments != 0;
++  }
++  return false;
++}
++#endif
+ #ifdef ETHERNET_ENABLED
+ static char ethernet_command[160];
+ #endif
+@@ -120,11 +144,48 @@ void setup() {
+ #endif
+ 
+   board.onBootComplete();
++#ifdef MESHTALK_LOCAL_MONITOR
++  localMonitorBegin();
++#endif
+ }
+ 
+ void loop() {
+   // Handle Serial CLI
+   int len = strlen(command);
++#ifdef MESHTALK_LOCAL_MONITOR
++  while (Serial.available()) {
++    char c = Serial.read();
++    if (c == '\r' || c == '\n') {
++      if (commandOverflow) {
++        Serial.println("\r\nERR: command too long; enter again");
++        commandOverflow = false;
++        command[0] = 0;
++        len = 0;
++      } else if (len > 0) {
++        command[len++] = '\r';
++        command[len] = 0;
++        break;
++      }
++      continue;
++    }
++    if (commandOverflow) continue;
++    if (c == '\b' || c == 0x7f) {
++      if (len > 0) {
++        command[--len] = 0;
++        Serial.print("\b \b");
++      }
++      continue;
++    }
++    if ((uint8_t)c < 32) continue;
++    if (len >= sizeof(command) - 2) {
++      commandOverflow = true;
++      continue;
++    }
++    command[len++] = c;
++    command[len] = 0;
++    Serial.print(isSecretSerialInput(command) ? '*' : c);
++  }
++#else
+   while (Serial.available() && len < sizeof(command)-1) {
+     char c = Serial.read();
+     if (c != '\n') {
+@@ -137,6 +198,7 @@ void loop() {
+   if (len == sizeof(command)-1) {  // command buffer full
+     command[sizeof(command)-1] = '\r';
+   }
++#endif
+ 
+   if (len > 0 && command[len - 1] == '\r') {  // received complete line
+     Serial.print('\n');
+@@ -148,13 +210,16 @@ void loop() {
+       the_mesh.handleCommand(0, command, reply);
+     }
+ #else
++#ifdef MESHTALK_LOCAL_MONITOR
++    if (!localMonitorCommand(command, reply))
++#endif
+     the_mesh.handleCommand(0, command, reply);  // NOTE: there is no sender_timestamp via serial!
+ #endif
+     if (reply[0]) {
+       Serial.print("  -> "); Serial.println(reply);
+     }
+ 
+-    command[0] = 0;  // reset command buffer
++    memset(command, 0, sizeof(command));  // reset command buffer, including credentials
+   }
+ 
+ #ifdef ETHERNET_ENABLED
+@@ -187,6 +252,9 @@ void loop() {
+ 
+   the_mesh.loop();
+   sensors.loop();
++#ifdef MESHTALK_LOCAL_MONITOR
++  localMonitorLoop(the_mesh.getTotalAirTime(), the_mesh.getReceiveAirTime());
++#endif
+ #ifdef DISPLAY_CLASS
+   ui_task.loop();
+ #endif
+diff --git a/variants/heltec_tracker/target.cpp b/variants/heltec_tracker/target.cpp
+index f32c41f..4d8dfef 100644
+--- a/variants/heltec_tracker/target.cpp
++++ b/variants/heltec_tracker/target.cpp
+@@ -3,6 +3,27 @@
+ 
+ #include <helpers/sensors/MicroNMEALocationProvider.h>
+ 
++#ifdef MESHTALK_DHT_INTERNAL
++#include <DHT.h>
++static DHT internalDht(MESHTALK_DHT_INTERNAL, DHT22);
++static DHT externalDht(MESHTALK_DHT_EXTERNAL, DHT22);
++static float internalTemp = NAN, internalHumidity = NAN;
++static float externalTemp = NAN, externalHumidity = NAN;
++static uint32_t lastDhtRead = 0;
++static void readDht(DHT& sensor, float& temperature, float& humidity) {
++  temperature = sensor.readTemperature();
++  humidity = sensor.readHumidity();
++}
++#ifdef MESHTALK_LOCAL_MONITOR
++void localSensorValues(float values[4]) {
++  values[0] = internalTemp;
++  values[1] = internalHumidity;
++  values[2] = externalTemp;
++  values[3] = externalHumidity;
++}
++#endif
++#endif
++
+ HeltecV3Board board;
+ 
+ #if defined(P_LORA_SCLK)
+@@ -60,10 +81,23 @@ void HWTSensorManager::stop_gps() {
+ bool HWTSensorManager::begin() {
+   // init GPS port
+   Serial1.begin(115200, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
++#ifdef MESHTALK_DHT_INTERNAL
++  internalDht.begin();
++  externalDht.begin();
++  lastDhtRead = millis() - 28000;
++#endif
+   return true;
+ }
+ 
+ bool HWTSensorManager::querySensors(uint8_t requester_permissions, CayenneLPP& telemetry) {
++#ifdef MESHTALK_DHT_INTERNAL
++  if (requester_permissions & TELEM_PERM_ENVIRONMENT) {
++    if (!isnan(internalTemp)) telemetry.addTemperature(2, internalTemp);
++    if (!isnan(internalHumidity)) telemetry.addRelativeHumidity(2, internalHumidity);
++    if (!isnan(externalTemp)) telemetry.addTemperature(3, externalTemp);
++    if (!isnan(externalHumidity)) telemetry.addRelativeHumidity(3, externalHumidity);
++  }
++#endif
+   if (requester_permissions & TELEM_PERM_LOCATION) {   // does requester have permission?
+     telemetry.addGPS(TELEM_CHANNEL_SELF, node_lat, node_lon, node_altitude);
+   }
+@@ -71,6 +105,15 @@ bool HWTSensorManager::querySensors(uint8_t requester_permissions, CayenneLPP& t
+ }
+ 
+ void HWTSensorManager::loop() {
++#ifdef MESHTALK_DHT_INTERNAL
++  if (millis() - lastDhtRead >= 30000) {
++    lastDhtRead = millis();
++    readDht(internalDht, internalTemp, internalHumidity);
++    readDht(externalDht, externalTemp, externalHumidity);
++    Serial.printf("[Sensors] internal %.1f C %.1f %% external %.1f C %.1f %%\n",
++                  internalTemp, internalHumidity, externalTemp, externalHumidity);
++  }
++#endif
+   static long next_gps_update = 0;
+ 
+   _location->loop();

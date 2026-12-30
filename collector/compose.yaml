@@ -1,0 +1,9 @@
+services:
+  track-collector:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    ports:
+      - "${TRACK_BIND_IP:-127.0.0.1}:8091:8091"

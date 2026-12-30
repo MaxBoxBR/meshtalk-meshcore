@@ -1,0 +1,10 @@
+alias: MeshTalk - SOS do rastreador
+triggers:
+  - trigger: mqtt
+    topic: meshtalk/track/CHAVE_B_EM_MAIUSCULAS/sos_event
+actions:
+  - action: persistent_notification.create
+    data:
+      title: "MeshTalk · SOS recebido"
+      message: "Evento {{ trigger.payload_json.id }} recebido em {{ trigger.payload_json.received }}. Confira o horário do último GPS antes de usar a posição."
+mode: queued

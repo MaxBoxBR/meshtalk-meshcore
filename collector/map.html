@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeshTalk · Trajeto T1000-E</title>
+<link rel="stylesheet" href="/maps/maplibre-gl.css">
+<script src="/maps/maplibre-gl.js"></script>
+<script src="/maps/pmtiles.js"></script>
+<style>
+body{font:16px system-ui;color:#e5edf7;background:#101b25;margin:24px}h1{font-size:24px}button,a{margin:4px}button{padding:10px;border-radius:6px;border:0;cursor:pointer}a{color:#8edbcc}#map{height:65vh;min-height:260px;background:#203342;border-radius:12px}#info,#status{margin:12px 0}.leaflet-popup-content{color:#172432}
+</style>
+<style>
+.maplibregl-popup-content{background:#fff;color:#172432;font:500 14px/1.55 system-ui;min-width:170px;padding:14px 22px 14px 14px;box-shadow:0 2px 12px #0004;border-radius:8px}
+.maplibregl-popup-close-button{color:#172432;font-size:20px;font-weight:bold;padding:0 5px;margin:0}
+.maplibregl-ctrl-attrib{color:#172432}.maplibregl-ctrl-attrib a{color:#245681}
+</style>
+<h1>MeshTalk · Trajeto T1000-E</h1>
+<button id="day">24 h</button><button id="week">7 dias</button><button id="refresh">Atualizar</button>
+<a id="download" href="/route.geojson">GeoJSON</a><a href="/offline">Trajeto sem internet</a>
+<p id="info" aria-live="polite">Carregando registros…</p>
+<button id="online">Carregar mapa local</button>
+<p id="status">Mapa offline de São Paulo · Carcará.</p>
+<div id="map" aria-label="Mapa do trajeto GPS" hidden></div>
+<p><small>Carcará · © <a href="https://www.openstreetmap.org/copyright">colaboradores do OpenStreetMap</a> (ODbL 1.0) · Protomaps · IBGE · © ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium (CC BY 4.0). Consulte também os créditos da versão instalada.</small></p>
+<p>Verde: início · Azul: última posição · Vermelho: SOS com GPS. Toque nos pontos para ver horário e coordenadas.</p>
+<script>
+const $ = id => document.getElementById(id);
+let hours=24, points=[], map, markers=[], enabled=false, revision=0;
+function date(p){return new Date(p.timestamp*1000).toLocaleString('pt-BR')}
+function draw(){
+  if(!map||!map.getSource('track'))return;
+  markers.forEach(m=>m.remove()); markers=[];
+  const coords=points.map(p=>[p.longitude,p.latitude]);
+  map.getSource('track').setData({type:'FeatureCollection',features:coords.length>1?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:coords}}]:[]});
+  if(!points.length)return;
+  points.forEach((p,i)=>{
+    const color=p.kind==='sos'?'#d32f2f':i===points.length-1?'#1565c0':i===0?'#228b22':'#1976d2';
+    const label=p.kind==='sos'?'SOS':i===points.length-1?'Última posição':i===0?'Início':'Posição';
+    const popup=document.createElement('div');
+    popup.textContent=label+' · '+date(p)+' · '+p.latitude.toFixed(6)+', '+p.longitude.toFixed(6);
+    const dot=document.createElement('div'); dot.style.cssText='border:2px solid white;border-radius:50%;width:10px;height:10px;background:'+color;
+    markers.push(new maplibregl.Marker({element:dot}).setLngLat(coords[i]).setPopup(new maplibregl.Popup().setDOMContent(popup)).addTo(map));
+  });
+  const bounds=new maplibregl.LngLatBounds(coords[0],coords[0]); coords.forEach(c=>bounds.extend(c));
+  map.fitBounds(bounds,{padding:30,maxZoom:17,duration:0});
+}
+async function load(h){
+  hours=h; const request=++revision;
+  $('download').href='/route.geojson?hours='+h;
+  try{
+    const response=await fetch('/route.json?hours='+h,{cache:'no-store'});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(request!==revision)return;
+    points=data;
+    $('info').textContent=points.length?points.length+' pontos · '+date(points[0])+' — '+date(points.at(-1)):'Nenhum ponto registrado no período';
+    draw();
+  }catch(e){if(request===revision)$('info').textContent='Não foi possível consultar os registros.';}
+}
+async function enableMap(){
+  if(enabled)return; enabled=true; $('online').disabled=true;
+  try{
+    const protocol=new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles',protocol.tile);
+    const response=await fetch('/maps/styles/light.json'); if(!response.ok)throw Error('Estilo não encontrado');
+    const style=await response.json(); const root=location.origin+'/maps';
+    style.glyphs=style.glyphs.replace('{recursos}',root); style.sprite=style.sprite.replace('{recursos}',root);
+    style.sources.carcara.url='pmtiles://'+root+'/carcara-SP.pmtiles';
+    $('map').hidden=false;
+    map=new maplibregl.Map({container:'map',style,center:[-48.5,-22.5],zoom:6,maxZoom:19});
+    map.addControl(new maplibregl.NavigationControl());
+    map.on('error',()=>{$('status').textContent='Algum recurso do mapa não foi carregado. Confira os arquivos locais.'});
+    map.on('load',()=>{map.addSource('track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'track-line',type:'line',source:'track',paint:{'line-color':'#1976d2','line-width':4}}); $('online').hidden=true; $('status').textContent='Mapa local ativo · São Paulo · sem consultas externas.'; draw();});
+  }catch(e){enabled=false; $('online').disabled=false; $('status').textContent='Não foi possível carregar o mapa. Use o trajeto sem internet ou tente novamente.';}
+}
+$('day').onclick=()=>load(24); $('week').onclick=()=>load(168); $('refresh').onclick=()=>load(hours); $('online').onclick=enableMap;
+load(24); enableMap();
+</script>
+</html>
