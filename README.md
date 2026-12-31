@@ -2,7 +2,7 @@
 
 [![GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Grave o trajeto mesmo sem cobertura LoRa e recupere as posições quando o rádio voltar ao alcance.** O T1000-E funciona como Companion BLE. O Heltec continua como repetidor e entrega ao servidor local os registros de um rastreador autorizado. O exemplo usa MQTT, SQLite e, opcionalmente, Home Assistant. Não exige um segundo Companion no servidor.
+**Grave o trajeto mesmo sem cobertura LoRa e recupere as posições quando o rádio voltar ao alcance. Envir SOS via LORA e receba diretamente no mapa.** O T1000-E funciona como Companion BLE. O Heltec continua como repetidor e entrega ao servidor local os registros de um rastreador autorizado. O exemplo usa MQTT, SQLite e, opcionalmente, Home Assistant. Não exige um segundo Companion no servidor.
 
 Extensão comunitária experimental, não oficial. Base: [MeshCore](https://github.com/meshcore-dev/MeshCore), revisão fixada em [UPSTREAM](UPSTREAM). Não instale um firmware genérico esperando que ele implemente o protocolo de trajetos.
 
