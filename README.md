@@ -1,5 +1,7 @@
 # MeshTalk para MeshCore · Heltec Tracker V1 + T1000-E
 
+[![GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Grave o trajeto mesmo sem cobertura LoRa e recupere as posições quando o rádio voltar ao alcance.** O T1000-E funciona como Companion BLE. O Heltec continua como repetidor e entrega ao servidor local os registros de um rastreador autorizado. O exemplo usa MQTT, SQLite e, opcionalmente, Home Assistant. Não exige um segundo Companion no servidor.
 
 Extensão comunitária experimental, não oficial. Base: [MeshCore](https://github.com/meshcore-dev/MeshCore), revisão fixada em [UPSTREAM](UPSTREAM). Não instale um firmware genérico esperando que ele implemente o protocolo de trajetos.
@@ -27,6 +29,10 @@ O GPS gera um ponto por minuto quando a posição é válida e recente. O T1000-
 | Navegador | Trajeto simples sem mapa de fundo; mapa vetorial de São Paulo opcional, servido localmente |
 
 **Limites:** um rastreador autorizado por repetidor nesta versão. Até 192 lotes de seis pontos e oito espaços de SOS, sujeitos ao espaço livre e ao tamanho de cada lote. Até 19 h 12 min é o teto teórico de posições a uma por minuto, não uma garantia de autonomia. A fila cheia não sobrescreve registros pendentes. Não use o SOS como único recurso de emergência: o aviso pode atrasar ou não chegar. Confirmar gravação não significa que alguém viu o alerta.
+
+## Validação da beta
+
+O mantenedor confirmou o funcionamento em campo do Heltec Wireless Tracker V1 e do T1000-E em uma instalação anterior. O pacote público foi preparado separadamente. O [GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) testa o coletor e a configuração, compila os dois firmwares com dados fictícios e verifica a geração de BIN e UF2. A instalação em campo usa suas próprias identidades e configurações.
 
 ## Comece por aqui
 
