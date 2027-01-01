@@ -1,5 +1,16 @@
 # Notas de versão
 
+## v0.1.0-beta.2 · monitoramento térmico
+
+Monitore a temperatura do ESP32-S3, da caixa e do ambiente no Home Assistant. O [painel térmico](home-assistant/termica/README.md) compara as três leituras, mostra as diferenças chip − caixa e caixa − ambiente e registra mínimas, máximas e horários dos picos nas últimas 24 horas.
+
+- O Heltec publica duas novas entidades via MQTT Discovery e exibe as leituras no painel local. Os canais de telemetria LoRa permanecem iguais.
+- O painel web permite definir um aviso visual por navegador. O pacote do Home Assistant cria uma notificação persistente após cinco minutos consecutivos no limite ou acima dele. O valor zero desativa esse aviso.
+- Quem já usa a beta.1 precisa atualizar apenas o Heltec para obter as novas leituras. Faça backup das identidades antes da [atualização OTA](docs/OPERACAO.md#atualizar-o-heltec-sem-desmontar). O T1000-E e o coletor permanecem compatíveis.
+- Para instalar o painel, substitua os quatro identificadores de exemplo pelos da sua instalação. Se já usa uma automação térmica, evite duplicar os avisos.
+
+O mantenedor confirmou as leituras após atualizar o Heltec por OTA. O painel foi conferido com dados reais em uma instalação. O exemplo YAML para outras instalações usa identificadores fictícios. A distribuição inclui fontes e configurações de exemplo, sem firmware personalizado.
+
 ## v0.1.0-beta.1 · pré-release comunitária
 
 Primeira distribuição em código-fonte. Base MeshCore 1.17.1, revisão em UPSTREAM.

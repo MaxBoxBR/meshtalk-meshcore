@@ -4,6 +4,8 @@
 
 The maintainer reports successful field use of an earlier installation on both boards. The public beta is built separately with test settings in GitHub Actions.
 
+[Thermal dashboard for Home Assistant](home-assistant/termica/README.md) · Beta 2 adds chip and enclosure monitoring, 24-hour extremes and an adjustable alert. Existing beta 1 installations only need a repeater firmware update for the new readings.
+
 An unofficial, experimental MeshCore extension for one Seeed SenseCAP T1000-E BLE companion and one Heltec Wireless Tracker V1 (ESP32-S3, 8 MB) repeater. The tracker queues GPS points offline. The gateway forwards authorized batches to a private MQTT broker. The Python service commits them to SQLite before acknowledging storage. Home Assistant discovery, two optional DHT22 sensors, offline route view and LAN OTA are included.
 
 [Português · guia completo](README.md) · [Hardware and installation](docs/INSTALACAO.md) · [Collector](docs/SERVIDOR.md)

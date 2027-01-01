@@ -40,6 +40,6 @@ Esses testes não precisam de rádio nem de broker. Para o teste de build, em ou
    git push -u origin main
    ```
 
-3. Confira a aba Actions, faça o teste de bancada das duas placas e documente o resultado. Em Releases crie a tag **v0.1.0-beta.1**, marque como pré-lançamento e copie as notas do CHANGELOG. Anexe somente o ZIP de fontes e seu .sha256. Não envie .local, imagens personalizadas, .env, mapas, capturas ou bancos de dados. A publicação e a visibilidade são decisões do mantenedor.
+3. Confira a aba Actions, faça o teste de bancada das duas placas e documente o resultado. Em Releases crie a tag **v0.1.0-beta.2**, marque como pré-lançamento e copie as notas do CHANGELOG. Anexe somente o ZIP de fontes e seu .sha256. Não envie .local, imagens personalizadas, .env, mapas, capturas ou bancos de dados. A publicação e a visibilidade são decisões do mantenedor.
 
 Sugestão de descrição: “MeshCore offline GPS journal and SOS for Seeed T1000-E, Heltec Wireless Tracker V1 repeater, MQTT, Home Assistant and local OTA.” Tópicos sugeridos: meshcore, lora, esp32s3, nrf52840, mqtt, home-assistant, gps-tracking.

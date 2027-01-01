@@ -2,7 +2,7 @@
 
 [![GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) [![MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Grave o trajeto mesmo sem cobertura LoRa e recupere as posições quando o rádio voltar ao alcance. Envir SOS via LORA e receba diretamente no mapa.** O T1000-E funciona como Companion BLE. O Heltec continua como repetidor e entrega ao servidor local os registros de um rastreador autorizado. O exemplo usa MQTT, SQLite e, opcionalmente, Home Assistant. Não exige um segundo Companion no servidor.
+**Grave o trajeto mesmo sem cobertura LoRa e recupere as posições quando o rádio voltar ao alcance. Envie um SOS via LoRa e veja o alerta no mapa quando houver posição GPS.** O T1000-E funciona como Companion BLE. O Heltec continua como repetidor e entrega ao servidor local os registros de um rastreador autorizado. O exemplo usa MQTT, SQLite e, opcionalmente, Home Assistant. Não exige um segundo Companion no servidor.
 
 Extensão comunitária experimental, não oficial. Base: [MeshCore](https://github.com/meshcore-dev/MeshCore), revisão fixada em [UPSTREAM](UPSTREAM). Não instale um firmware genérico esperando que ele implemente o protocolo de trajetos.
 
@@ -32,7 +32,7 @@ O GPS gera um ponto por minuto quando a posição é válida e recente. O T1000-
 
 ## Validação da beta
 
-O mantenedor confirmou o funcionamento em campo do Heltec Wireless Tracker V1 e do T1000-E em uma instalação anterior. O pacote público foi preparado separadamente. O [GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) testa o coletor e a configuração, compila os dois firmwares com dados fictícios e verifica a geração de BIN e UF2. A instalação em campo usa suas próprias identidades e configurações.
+O mantenedor confirmou o funcionamento em campo do Heltec Wireless Tracker V1 e do T1000-E e verificou a temperatura do chip no painel local e no Home Assistant após a atualização OTA. O pacote público foi preparado separadamente. O [GitHub Actions](https://github.com/MaxBoxBR/meshtalk-meshcore/actions/workflows/check.yml) testa o coletor e a configuração, compila os dois firmwares com dados fictícios e verifica a geração de BIN e UF2. A instalação em campo usa suas próprias identidades e configurações.
 
 ## Comece por aqui
 
@@ -47,7 +47,7 @@ Não há binário universal: o T1000-E precisa do destino correto e a instalaç�
 
 Conecte o Home Assistant ao mesmo broker MQTT do coletor e habilite a descoberta. Confira a posição e o horário do último GPS no dispositivo **MeshTalk T1000-E**. Para receber avisos no painel, copie [sos.yaml](home-assistant/sos.yaml) no editor YAML de uma automação e substitua o marcador pela chave pública do T1000-E em maiúsculas. O evento não é retido. Se o HA estiver desconectado, consulte o contador de SOS e o histórico. Veja o [guia do servidor](docs/SERVIDOR.md#3-home-assistant-opcional).
 
-O repetidor também informa a temperatura do ESP32-S3 e a diferença em relação à caixa. Veja [como configurar os alertas térmicos](docs/SERVIDOR.md#temperatura-do-repetidor).
+**[Painel térmico da beta.2](home-assistant/termica/README.md)** — Compare as temperaturas do ESP32-S3, da caixa e do ambiente, as duas diferenças térmicas e os horários das máximas nas últimas 24 horas. Veja [como configurar os alertas térmicos](docs/SERVIDOR.md#temperatura-do-repetidor).
 
 ## Para quem desenvolve
 
