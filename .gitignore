@@ -1,6 +1,7 @@
 /MeshCore/
 /home-assistant/*
 !/home-assistant/sos.yaml
+!/home-assistant/termica/
 !/home-assistant/alerta-chip.yaml
 secrets.yaml
 /.local/

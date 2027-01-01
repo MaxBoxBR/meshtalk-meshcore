@@ -98,6 +98,8 @@ O painel local consulta o chip a cada 5 s, o DHT22 é lido a cada 30 s e o estad
 - **Home Assistant** — Copie [alerta-chip.yaml](../home-assistant/alerta-chip.yaml) para `config/blueprints/automation/meshtalk/alerta-chip.yaml`, recarregue as automações e crie uma automação a partir do modelo. Selecione o sensor de temperatura do chip e informe o limite na unidade exibida por essa entidade. Observe a instalação antes de escolher o valor. Uma notificação persistente aparece no painel do HA quando a temperatura permanece no limite ou acima dele durante o intervalo escolhido. A contagem reinicia se o HA reiniciar ou a automação for recarregada. Não envia push por padrão.
 - Para testar, use temporariamente um limite abaixo da leitura atual e restaure o valor desejado após o aviso. Os dois alertas são independentes e não desligam o equipamento.
 
+Veja o [painel térmico de 24 horas](../home-assistant/termica/README.md) para gráficos comparativos, extremos, horários e alerta com limite ajustável. Use apenas uma automação de aviso para cada chip.
+
 ## 4. Mapa detalhado opcional
 
 O coletor funciona sem o pacote de São Paulo em `/offline`. Para a base vetorial, baixe apenas dados cuja redistribuição e uso sejam permitidos. Os arquivos **não** fazem parte desta distribuição. Confira o [catálogo e os recursos Carcará](https://github.com/Murkiriel/carcara) e a [documentação de estilos](https://github.com/Murkiriel/carcara/blob/main/docs/ESTILOS.md). Use a versão detalhada SP, esquema Protomaps v4, e os recursos da mesma geração. Confira tamanho e SHA-256 do catálogo antes de extrair, como usuário comum, em uma pasta nova.

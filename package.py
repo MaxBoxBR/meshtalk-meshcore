@@ -9,6 +9,7 @@ FILES = """
 .gitattributes .gitignore .github/workflows/check.yml
 LICENSE UPSTREAM README.md README.en.md SECURITY.md CONTRIBUTING.md CHANGELOG.md
 prepare.py test_prepare.py platformio.template.ini meshcore.patch package.py
+home-assistant/termica/README.md home-assistant/termica/painel.yaml home-assistant/termica/sensores.yaml
 home-assistant/sos.yaml home-assistant/alerta-chip.yaml docs/INSTALACAO.md docs/OPERACAO.md docs/SERVIDOR.md
 overlay/src/helpers/TrackProtocol.h
 overlay/variants/heltec_tracker/LocalMonitor.cpp

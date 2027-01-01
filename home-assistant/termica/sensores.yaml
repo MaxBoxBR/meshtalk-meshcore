@@ -1,0 +1,125 @@
+input_number:
+  mt_limite_chip:
+    name: Limite do chip
+    min: 0
+    max: 100
+    step: 1
+    mode: box
+    unit_of_measurement: °C
+sensor:
+- platform: statistics
+  name: mt_ambiente_minima_24h
+  unique_id: mt_ambiente_minima_24h
+  entity_id: sensor.exemplo_ambiente
+  state_characteristic: value_min
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_ambiente_maxima_24h
+  unique_id: mt_ambiente_maxima_24h
+  entity_id: sensor.exemplo_ambiente
+  state_characteristic: value_max
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_ambiente_pico_24h
+  unique_id: mt_ambiente_pico_24h
+  entity_id: sensor.exemplo_ambiente
+  state_characteristic: datetime_value_max
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_caixa_minima_24h
+  unique_id: mt_caixa_minima_24h
+  entity_id: sensor.exemplo_caixa
+  state_characteristic: value_min
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_caixa_maxima_24h
+  unique_id: mt_caixa_maxima_24h
+  entity_id: sensor.exemplo_caixa
+  state_characteristic: value_max
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_caixa_pico_24h
+  unique_id: mt_caixa_pico_24h
+  entity_id: sensor.exemplo_caixa
+  state_characteristic: datetime_value_max
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_chip_minima_24h
+  unique_id: mt_chip_minima_24h
+  entity_id: sensor.exemplo_esp32
+  state_characteristic: value_min
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_chip_maxima_24h
+  unique_id: mt_chip_maxima_24h
+  entity_id: sensor.exemplo_esp32
+  state_characteristic: value_max
+  max_age:
+    hours: 24
+  precision: 1
+- platform: statistics
+  name: mt_chip_pico_24h
+  unique_id: mt_chip_pico_24h
+  entity_id: sensor.exemplo_esp32
+  state_characteristic: datetime_value_max
+  max_age:
+    hours: 24
+  precision: 1
+template:
+- sensor:
+  - name: MT caixa ambiente
+    unique_id: mt_caixa_ambiente
+    unit_of_measurement: °C
+    state: |-
+      {% set a = states('sensor.exemplo_caixa') %}
+      {% set b = states('sensor.exemplo_ambiente') %}
+      {{ ((a|float - b|float)|round(1)) if is_number(a) and is_number(b) else none }}
+automation:
+- id: mt_termica_chip
+  alias: MeshTalk • Temperatura elevada do chip
+  mode: restart
+  triggers:
+  - trigger: template
+    value_template: |-
+      {% set t = states('sensor.exemplo_esp32') %}
+      {% set l = states('input_number.mt_limite_chip') %}
+      {{ is_number(t) and is_number(l) and (l|float) > 0 and (t|float) >= (l|float) }}
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+  conditions:
+  - condition: template
+    value_template: |-
+      {% set t = states('sensor.exemplo_esp32') %}
+      {% set l = states('input_number.mt_limite_chip') %}
+      {{ is_number(t) and is_number(l) and (l|float) > 0 and (t|float) >= (l|float) }}
+  actions:
+  - wait_template: |-
+      {% set t = states('sensor.exemplo_esp32') %}
+      {% set l = states('input_number.mt_limite_chip') %}
+      {{ not is_number(t) or not is_number(l) or (l|float) <= 0 or (t|float) < (l|float) }}
+    timeout: 00:05:00
+    continue_on_timeout: true
+  - condition: template
+    value_template: '{{ not wait.completed }}'
+  - action: persistent_notification.create
+    data:
+      notification_id: meshtalk_chip_quente
+      title: MeshTalk • Temperatura elevada
+      message: ESP32-S3 em {{ states('sensor.exemplo_esp32') }} °C. O limite de {{ states('input_number.mt_limite_chip') }} °C foi atingido ou superado
+        por cinco minutos. Confira a ventilação da caixa.

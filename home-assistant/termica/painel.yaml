@@ -1,0 +1,83 @@
+views:
+- title: Térmica
+  path: termica
+  icon: mdi:thermometer-lines
+  type: sections
+  max_columns: 2
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Temperaturas
+      icon: mdi:thermometer
+    - type: tile
+      entity: sensor.exemplo_ambiente
+      name: Ambiente
+      icon: mdi:weather-sunny
+    - type: tile
+      entity: sensor.exemplo_caixa
+      name: Caixa
+      icon: mdi:package-variant-closed
+    - type: tile
+      entity: sensor.exemplo_esp32
+      name: ESP32-S3
+      icon: mdi:chip
+    - type: tile
+      entity: sensor.exemplo_chip_caixa
+      name: Chip − caixa
+      icon: mdi:thermometer-plus
+    - type: history-graph
+      title: Temperaturas · 24 h
+      hours_to_show: 24
+      entities:
+      - entity: sensor.exemplo_ambiente
+        name: Ambiente
+      - entity: sensor.exemplo_caixa
+        name: Caixa
+      - entity: sensor.exemplo_esp32
+        name: ESP32-S3
+    - type: markdown
+      content: |-
+        ### Extremos · últimas 24 horas
+        | Sensor | Mín. °C | Máx. °C | Pico local |
+        |:---|---:|---:|---:|
+        {% for key,label in [('ambiente','Ambiente'),('caixa','Caixa'),('chip','ESP32-S3')] -%}
+        {% set base = 'sensor.mt_' ~ key -%}
+        {% set low = states(base ~ '_minima_24h') -%}
+        {% set high = states(base ~ '_maxima_24h') -%}
+        {% set peak = as_timestamp(states(base ~ '_pico_24h'), none) -%}
+        | {{ label }} | {{ low | replace('.', ',') if is_number(low) else '—' }} | {{ high | replace('.', ',') if is_number(high) else '—' }} | {{ peak | timestamp_custom('%d/%m %H:%M', true) if peak != none else '—' }} |
+        {% endfor %}
+  - type: grid
+    cards:
+    - type: heading
+      heading: Aquecimento do conjunto
+      icon: mdi:sun-thermometer-outline
+    - type: tile
+      entity: sensor.mt_caixa_ambiente
+      name: Caixa − ambiente
+      icon: mdi:thermometer-chevron-up
+    - type: history-graph
+      title: Diferenças térmicas · 24 h
+      hours_to_show: 24
+      entities:
+      - entity: sensor.mt_caixa_ambiente
+        name: Caixa − ambiente
+      - entity: sensor.exemplo_chip_caixa
+        name: Chip − caixa
+    - type: entities
+      title: Alerta do ESP32-S3
+      show_header_toggle: false
+      entities:
+      - entity: input_number.mt_limite_chip
+        name: Limite do chip
+    - type: markdown
+      content: |-
+        {% set t = states('sensor.exemplo_esp32') %}
+        {% set l = states('input_number.mt_limite_chip') %}
+        {% if not is_number(t) or not is_number(l) %}**Leitura indisponível.**
+        {% elif l|float <= 0 %}**Aviso desativado.** Escolha um limite acima de zero para ativar.
+        {% elif t|float >= l|float %}**Temperatura no limite ou acima dele.**
+        {% else %}**Temperatura abaixo do limite.**{% endif %}
+
+        O Home Assistant avisa após 5 minutos consecutivos no limite ou acima. Use 0 para desativar.
