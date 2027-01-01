@@ -18,14 +18,30 @@ jobs:
           python -m unittest discover -s collector -v
           python -m unittest test_prepare -v
           python package.py
-      - name: Preparar instalação fictícia
+      - name: Preparar instalaÃ§Ã£o fictÃ­cia
         run: |
           python -m pip install platformio==6.1.18
           python prepare.py --freq 923.125
           python prepare.py --freq 923.125 --gateway "$(python -c "print('12'*32)")"
-      - name: Compilar sem publicar binários
+      - name: Compilar sem publicar binÃ¡rios
         run: |
           pio run -d MeshCore -e MeshTalk_Tracker_V1_sensor_repeater -e MeshTalk_T1000E_tracker_ble
           pio run -d MeshCore -e MeshTalk_T1000E_tracker_ble -t create_uf2
           test -s MeshCore/.pio/build/MeshTalk_T1000E_tracker_ble/firmware.uf2
           test -s MeshCore/.pio/build/MeshTalk_Tracker_V1_sensor_repeater/firmware.bin
+      - name: Proteger OTA de teste do Heltec
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/temperatura-esp32' && github.repository == 'MaxBoxBR/meshtalk-meshcore'
+        run: |
+          app=MeshCore/.pio/build/MeshTalk_Tracker_V1_sensor_repeater/firmware.bin
+          echo 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUR3RENDQWlpZ0F3SUJBZ0lVU0gxOUwwZVE0WU5NbkpyQ3RPcnd6Yi8yK0dRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0dqRVlNQllHQTFVRUF3d1BUMVJCSUVobGJIUmxZeUIwWlhOME1CNFhEVEkyTVRJek1URTFORE0wT0ZvWApEVEkzTURFd09ERTFORE0wT0Zvd0dqRVlNQllHQTFVRUF3d1BUMVJCSUVobGJIUmxZeUIwWlhOME1JSUJvakFOCkJna3Foa2lHOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQXhCcUV1c2JXcS9CblkyVFpSM2toa2VNUlJjNXIKRzIyYkUveWJqNVJib3pvWUtqT2pseUFXQjRFL3YvWXZKSndjZlNRdElzYUR1ZTZjNWVaeFZNQVJ4a2IxZmQ1dgp0SHZBWFlLRUlPY1YwT1hRYS8yWVRxNHVmYnF4QnF6dnVMY3RMWXREa3c0Uk9CSHVMNmR3L3lISFZMMlRQMXh5Cld4Z2hOTzg3ZHNjdnVVVU94ZENiSXJuWDNwL1BHL3V1V2dIbzRicFF1MGF6b1FTamg5VGcyT3hlZllVUFNsYUoKOVZJNWJIeDhmcEZmWGN1cEM0TnhVdlAvOG5OTCtmOXFsTGx0bG5vOTlmVXRMdWpnc2ZNSUhZbE9KaTBMZmFZYwp2bzZrYUNNTnFZelp6bm1MSlNtR3QrZllLbzYxd2RVREpHeVdtV05hNTRYSmtSMUg5THNNWjg2c3pTU1M0bzhCCmtDbEk2bjg5V1BQS3BSTEdReCt3Uk9vdFQvK3cydGh2YjhMQ05kaXpXcHZKdzcwQkE2L0x6T2ZHMFJqdS9BZmgKVVZvdHI0cXJoRUVxTVQ4aUJrS0lZVlo1blNwM2FjaE02eUhya1ZuNjBqODhpQmtWV0g1OEJlMzNPNHkzZmg0TQpRWTBSMHE3bTZYWE9GVis4b3QwQnNTWEUyT0srMThzYzRuOC9BZ01CQUFFd0RRWUpLb1pJaHZjTkFRRUxCUUFECmdnR0JBTEF3TDJpU2dTWW5hMzRWWG95aThORmpHUG9vQmMyaHNpUzYxbHJmc1BqY0FtT2lGeE5yRlh2eUVEUmwKZkFnTTBKWnZrZEVzWnd4ZUNtY0U4dWhNSnpiWndqdHVWSTZ2aTRSY3pWMjNuUzNZWnVXQzd0YkVoRStuSzdvOAo5NFNtcjF6YTZoTDBTbkc3WEtVUkpYbFVCZ2RjN2Rsd2tDZWIveUZnVVpZK0hFZGM2YjBmYis0VDlmUk4rWjlsCjBvUjVnK0VnaWpRbTFOWE53Sm1tenlJUGlHL2FHNE81bnNHb1hNeWZCR3g0UHRGZUxvdDNoTEhiTk04bVVFY0IKWVRNcUUzdlArOHNRR2JUaDZpaDEvbG02VkZLNVBldXpTd3c5eE9ETEhZOCt2UHdVZElqeG5oMFMzQ1hJMURXNwpSblRYYXJQSHRJbmNZbUMwVVcwS1M2YUtodGd1S3dIbUs2Vm9xdkdqM3k5dG5icWxGYWorY3c5RU4rWC9hdnprCitQYnE5VXhhQVphSDVvc1g5ZUY1SXNqR1cyZkZ4WGpSbCtYWTcyaGQ2SWhWUTN1L3MrSHNiN2RRZzJlb3RJVEgKSWdJZzduWkFzVzNWSEVNL3ZENjMwK1ozbU9yTGZnbHpFSmlkaEQ4WHd4ajFYUldWc2t6WjB3Yy9VdHpCUmJOSAp3V3hTV0E9PQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg==' | base64 -d > "$RUNNER_TEMP/recipient.pem"
+          sha256sum "$app" | tee heltec.sha256
+          openssl cms -encrypt -binary -aes256 -in "$app" -outform DER -out heltec.cms "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/temperatura-esp32' && github.repository == 'MaxBoxBR/meshtalk-meshcore'
+        with:
+          name: heltec-ota-protegida
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            heltec.cms
+            heltec.sha256
