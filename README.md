@@ -47,6 +47,8 @@ Não há binário universal: o T1000-E precisa do destino correto e a instalaç�
 
 Conecte o Home Assistant ao mesmo broker MQTT do coletor e habilite a descoberta. Confira a posição e o horário do último GPS no dispositivo **MeshTalk T1000-E**. Para receber avisos no painel, copie [sos.yaml](home-assistant/sos.yaml) no editor YAML de uma automação e substitua o marcador pela chave pública do T1000-E em maiúsculas. O evento não é retido. Se o HA estiver desconectado, consulte o contador de SOS e o histórico. Veja o [guia do servidor](docs/SERVIDOR.md#3-home-assistant-opcional).
 
+O repetidor também informa a temperatura do ESP32-S3 e a diferença em relação à caixa. Veja [como configurar os alertas térmicos](docs/SERVIDOR.md#temperatura-do-repetidor).
+
 ## Para quem desenvolve
 
 - `meshcore.patch` altera arquivos existentes. `overlay/` contém os arquivos novos, nos caminhos do MeshCore. `prepare.py` baixa a revisão exata, aplica as alterações e gera `MeshCore/platformio.local.ini` sem tocar em outros checkouts.
