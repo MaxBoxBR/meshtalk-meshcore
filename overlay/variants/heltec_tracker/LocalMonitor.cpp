@@ -83,7 +83,31 @@ static bool privateAddress(const String& address) {
     (ip[0] == 192 && ip[1] == 168));
 }
 
-static const char dashboard[] PROGMEM = R"HTML(<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeshTalk Repetidor</title><style>body{font:16px system-ui;background:#101b25;color:#eff7ff;max-width:900px;margin:32px auto;padding:0 18px}h1{font-size:26px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.card{background:#203342;border-radius:12px;padding:18px}.value{font-size:26px;color:#82dec8;margin-top:8px}small{color:#aac3d0}</style><h1>MeshTalk · Repetidor</h1><p id="status">Aguardando leituras</p><div id="cards"></div><script>const fields=[['internal_temperature','Temperatura interna','°C'],['internal_humidity','Umidade interna','%'],['external_temperature','Temperatura externa','°C'],['external_humidity','Umidade externa','%'],['battery_voltage','Bateria','V'],['uptime','Tempo ligado','s'],['rx_packets','Pacotes recebidos',''],['tx_packets','Pacotes enviados',''],['rx_errors','Erros de recepção',''],['tx_airtime','Tempo TX','s'],['rx_airtime','Tempo RX','s']];async function refresh(){try{let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error();let d=await r.json();document.getElementById('status').textContent='Wi-Fi local · MQTT '+(d.mqtt_connected?'conectado':'desconectado');document.getElementById('cards').innerHTML=fields.map(([k,n,u])=>'<div class="card"><small>'+n+'</small><div class="value">'+(d[k]==null?'—':Number(d[k]).toLocaleString('pt-BR',{maximumFractionDigits:2})+' '+u)+'</div></div>').join('')}catch(e){document.getElementById('status').textContent='Sem comunicação com o repetidor'}}refresh();setInterval(refresh,5000);</script></html>)HTML";
+static const char dashboard[] PROGMEM = R"HTML(<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeshTalk Repetidor</title><style>body{font:16px system-ui;background:#101b25;color:#eff7ff;max-width:900px;margin:32px auto;padding:0 18px}h1{font-size:26px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.card{background:#203342;border-radius:12px;padding:18px}.value{font-size:26px;color:#82dec8;margin-top:8px}small{color:#aac3d0}</style><h1>MeshTalk · Repetidor</h1><p id="status">Aguardando leituras</p><div id="cards"></div><section class="card" style="margin-top:16px">
+<label>Alerta do chip neste navegador (°C) <input id="chipLimit" type="number" step="any" placeholder="Desativado" style="max-width:105px"></label>
+<button id="chipSave" type="button">Salvar</button> <button id="chipOff" type="button">Desativar</button>
+<p id="chipMessage" role="status"></p>
+<small>Alerta visual enquanto a página estiver aberta. O Home Assistant tem configuração própria.</small>
+</section>
+<script>
+const chipInput=document.getElementById('chipLimit'),chipStatus=document.getElementById('chipMessage');
+let chipValue=null,chipLimit=null;
+try{const saved=localStorage.getItem('mt-chip-limit');if(saved && Number.isFinite(Number(saved)))chipLimit=Number(saved)}catch{}
+chipInput.value=chipLimit===null?'':chipLimit;
+function showHeat(){
+ const hot=chipLimit!==null && chipValue!==null && chipValue>=chipLimit;
+ chipStatus.style.color=hot?'#ffaf74':'#bfdfed';
+ chipStatus.textContent=chipLimit===null?'Alerta desativado.':chipValue===null?'Sem leitura atual do chip.':(hot?'Atenção! Chip em '+chipValue+' °C. ':'')+'Limite: '+chipLimit+' °C.';
+}
+function saveHeat(value){
+ chipLimit=value;
+ showHeat();
+ try{if(value===null)localStorage.removeItem('mt-chip-limit');else localStorage.setItem('mt-chip-limit',String(value))}
+ catch{chipStatus.textContent+=' Alteração válida só nesta página.'}
+}
+document.getElementById('chipSave').onclick=()=>{if(chipInput.reportValidity() && Number.isFinite(chipInput.valueAsNumber))saveHeat(chipInput.valueAsNumber)};
+document.getElementById('chipOff').onclick=()=>{chipInput.value='';saveHeat(null)};
+const fields=[['internal_temperature','Temperatura interna','°C'],['internal_humidity','Umidade interna','%'],['external_temperature','Temperatura externa','°C'],['external_humidity','Umidade externa','%'],['mcu_temperature','Temperatura ESP32-S3','°C'],['mcu_box_delta','Diferença chip − caixa','°C'],['battery_voltage','Bateria','V'],['uptime','Tempo ligado','s'],['rx_packets','Pacotes recebidos',''],['tx_packets','Pacotes enviados',''],['rx_errors','Erros de recepção',''],['tx_airtime','Tempo TX','s'],['rx_airtime','Tempo RX','s']];async function refresh(){try{let r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error();let d=await r.json();chipValue=Number.isFinite(d.mcu_temperature)?d.mcu_temperature:null;showHeat();document.getElementById('status').textContent='Wi-Fi local · MQTT '+(d.mqtt_connected?'conectado':'desconectado');document.getElementById('cards').innerHTML=fields.map(([k,n,u])=>'<div class="card"><small>'+n+'</small><div class="value">'+(d[k]==null?'—':Number(d[k]).toLocaleString('pt-BR',{maximumFractionDigits:2})+' '+u)+'</div></div>').join('')}catch(e){chipValue=null;showHeat();document.getElementById('cards').textContent='';document.getElementById('status').textContent='Sem comunicação com o repetidor'}}refresh();setInterval(refresh,5000);</script></html>)HTML";
 
 static bool sameLan(AsyncWebServerRequest* request) {
   IPAddress remote = request->client()->remoteIP();
@@ -134,6 +158,8 @@ static const Metric metrics[] = {
   {"internal_humidity", "Umidade interna", "%", "humidity"},
   {"external_temperature", "Temperatura externa", "°C", "temperature"},
   {"external_humidity", "Umidade externa", "%", "humidity"},
+  {"mcu_temperature", "Temperatura ESP32-S3", "°C", "temperature"},
+  {"mcu_box_delta", "Diferença chip − caixa", "°C", ""},
   {"battery_voltage", "Tensão bateria", "V", "voltage"},
   {"uptime", "Tempo ligado", "s", "duration"},
   {"rx_packets", "Pacotes recebidos", "", ""},
@@ -153,6 +179,9 @@ static void discovery() {
     doc["value_template"] = String("{{ value_json.") + metric.key + " }}";
     if (*metric.unit) doc["unit_of_measurement"] = metric.unit;
     if (*metric.deviceClass) doc["device_class"] = metric.deviceClass;
+    // A difference in °C must never be converted as an absolute temperature.
+    if (!strcmp(metric.key, "mcu_temperature") || !strcmp(metric.key, "mcu_box_delta"))
+      doc["state_class"] = "measurement";
     doc["device"]["identifiers"][0] = deviceId;
     doc["device"]["name"] = "MeshTalk Tracker Repeater";
     doc["device"]["manufacturer"] = "MeshTalk";
@@ -266,6 +295,9 @@ void localMonitorLoop(uint32_t txAirMs, uint32_t rxAirMs) {
     localSensorValues(values);
     JsonDocument doc;
     for (int i = 0; i < 4; ++i) field(doc, metrics[i].key, values[i]);
+    const float mcu = board.getMCUTemperature();  // Same source as MeshCore channel 1.
+    field(doc, "mcu_temperature", mcu);
+    field(doc, "mcu_box_delta", roundf((mcu - values[0]) * 10.0f) / 10.0f);
     doc["battery_voltage"] = board.getBattMilliVolts() / 1000.0f;
     doc["uptime"] = now / 1000;
     doc["rx_packets"] = radio_driver.getPacketsRecv();

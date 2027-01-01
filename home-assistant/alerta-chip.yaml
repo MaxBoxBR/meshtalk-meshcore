@@ -1,0 +1,72 @@
+blueprint:
+  name: MeshTalk · Temperatura elevada no ESP32-S3
+  description: Avisa no painel do Home Assistant após uma leitura elevada persistente.
+  domain: automation
+  input:
+    chip:
+      name: Temperatura ESP32-S3 do repetidor
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: temperature
+    limite:
+      name: Limite de aviso
+      description: Use a unidade exibida pela entidade selecionada.
+      selector:
+        number:
+          min: -40
+          max: 300
+          step: 0.1
+          mode: box
+    minutos:
+      name: Minutos no limite ou acima dele
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          step: 1
+          mode: box
+trigger_variables:
+  chip_id: !input chip
+  teto: !input limite
+variables:
+  chip_id: !input chip
+  teto: !input limite
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ is_number(states(chip_id)) and (states(chip_id) | float) >= (teto | float) }}
+    for:
+      minutes: !input minutos
+  - trigger: homeassistant
+    event: start
+  - trigger: event
+    event_type: automation_reloaded
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.platform != 'template' }}"
+    then:
+      - condition: template
+        value_template: "{{ is_number(states(chip_id)) and (states(chip_id) | float) >= (teto | float) }}"
+      - wait_for_trigger:
+          - trigger: template
+            value_template: "{{ not is_number(states(chip_id)) or (states(chip_id) | float) < (teto | float) }}"
+        timeout:
+          minutes: !input minutos
+        continue_on_timeout: true
+      - condition: template
+        value_template: "{{ not wait.completed }}"
+  - condition: template
+    value_template: "{{ is_number(states(chip_id)) and (states(chip_id) | float) >= (teto | float) }}"
+  - action: persistent_notification.create
+    data:
+      notification_id: "meshtalk_calor_{{ chip_id | replace('.', '_') }}"
+      title: "MeshTalk · Temperatura elevada"
+      message: >-
+        {{ state_attr(chip_id, 'friendly_name') or chip_id }} atingiu
+        {{ states(chip_id) }} {{ state_attr(chip_id, 'unit_of_measurement') }}.
+        Limite configurado em {{ teto }} {{ state_attr(chip_id, 'unit_of_measurement') }}.
+mode: single

@@ -88,6 +88,16 @@ mode: queued
 
 Se o HA estiver desconectado, o evento não retido pode ser perdido. Consulte também a contagem e o histórico. A última posição válida pode ser anterior ao SOS; nunca a apresente como posição do alerta sem verificar o horário.
 
+### Temperatura do repetidor
+
+Atualize apenas o Heltec. Em **Configurações → Dispositivos e serviços → MQTT → MeshTalk Tracker Repeater**, procure **Temperatura ESP32-S3** e **Diferença chip − caixa**. Adicione as entidades ao painel desejado. A telemetria LoRa mantém os canais 1 (chip), 2 (DHT22 interno) e 3 (DHT22 externo).
+
+O painel local consulta o chip a cada 5 s, o DHT22 é lido a cada 30 s e o estado MQTT é enviado a cada minuto. A diferença em °C é a leitura do chip menos a última temperatura interna da caixa. Se a caixa estiver a 34,4 °C e o chip a 49 °C, a diferença será 14,6 °C. Sem a leitura interna válida, a diferença fica desconhecida. A leitura do chip serve para acompanhar tendências.
+
+- **Painel web** — Informe um limite em °C e clique em **Salvar**. A página avisa ao atingir ou ultrapassar esse valor. O limite fica no navegador, por endereço, e começa desativado.
+- **Home Assistant** — Copie [alerta-chip.yaml](../home-assistant/alerta-chip.yaml) para `config/blueprints/automation/meshtalk/alerta-chip.yaml`, recarregue as automações e crie uma automação a partir do modelo. Selecione o sensor de temperatura do chip e informe o limite na unidade exibida por essa entidade. Observe a instalação antes de escolher o valor. Uma notificação persistente aparece no painel do HA quando a temperatura permanece no limite ou acima dele durante o intervalo escolhido. A contagem reinicia se o HA reiniciar ou a automação for recarregada. Não envia push por padrão.
+- Para testar, use temporariamente um limite abaixo da leitura atual e restaure o valor desejado após o aviso. Os dois alertas são independentes e não desligam o equipamento.
+
 ## 4. Mapa detalhado opcional
 
 O coletor funciona sem o pacote de São Paulo em `/offline`. Para a base vetorial, baixe apenas dados cuja redistribuição e uso sejam permitidos. Os arquivos **não** fazem parte desta distribuição. Confira o [catálogo e os recursos Carcará](https://github.com/Murkiriel/carcara) e a [documentação de estilos](https://github.com/Murkiriel/carcara/blob/main/docs/ESTILOS.md). Use a versão detalhada SP, esquema Protomaps v4, e os recursos da mesma geração. Confira tamanho e SHA-256 do catálogo antes de extrair, como usuário comum, em uma pasta nova.
